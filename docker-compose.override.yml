@@ -1,0 +1,25 @@
+# Dev-only override: автоматически подхватывается `docker compose`.
+# НЕ используется в проде (там: docker compose -f docker-compose.yml ...).
+#
+# Зачем: монтирует исходники backend и Caddyfile с хоста в контейнеры,
+# чтобы менять код без пересборки образа + чтобы alembic-миграции,
+# сгенерированные в контейнере, попадали на хост.
+
+services:
+  backend:
+    volumes:
+      - ./backend:/app
+    environment:
+      # В dev показываем SQL-запросы (echo=True когда app_env=development)
+      APP_ENV: development
+
+  worker:
+    volumes:
+      - ./backend:/app
+    environment:
+      APP_ENV: development
+
+  caddy:
+    volumes:
+      - ./frontend/dist:/srv/frontend:ro
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro

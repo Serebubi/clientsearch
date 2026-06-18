@@ -1,0 +1,44 @@
+# Caddy PRODUCTION — с HTTPS и вашим доменом.
+#
+# Замените {$PUBLIC_HOST} на ваш домен или задайте PUBLIC_HOST в .env.
+# Caddy автоматически выпустит Let's Encrypt сертификат.
+#
+# Пример .env:
+#   PUBLIC_URL=https://app.example.com
+#   PUBLIC_HOST=app.example.com
+
+{$PUBLIC_HOST} {
+	encode gzip zstd
+
+	# API и служебные пути -> backend
+	handle /api/* {
+		reverse_proxy backend:8000
+	}
+	handle /health {
+		reverse_proxy backend:8000
+	}
+	handle /docs {
+		reverse_proxy backend:8000
+	}
+	handle /docs/* {
+		reverse_proxy backend:8000
+	}
+	handle /openapi.json {
+		reverse_proxy backend:8000
+	}
+
+	# Статика фронтенда + SPA fallback
+	handle {
+		root * /srv/frontend
+		try_files {path} /index.html
+		file_server
+	}
+
+	# Логи доступа (полезно для отладки в проде)
+	log {
+		output file /data/access.log {
+			roll_size 10MB
+			roll_keep 5
+		}
+	}
+}

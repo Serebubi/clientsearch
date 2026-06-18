@@ -1,0 +1,108 @@
+# ============================================================
+# clientsearch — PRODUCTION конфигурация для VPS.
+#
+# Отличия от docker-compose.yml (dev):
+# - НЕ монтирует исходники (docker-compose.override.yml не применяется,
+#   т.к. мы явно указываем -f docker-compose.prod.yml).
+# - Caddy слушает на 80 + 443, домен берётся из PUBLIC_URL.
+# - Добавлены resource-лимиты и healthcheck для backend.
+# - Backend запускается с --workers 2 (мини-VPS потянет).
+#
+# Запуск на VPS:
+#   1) git clone <repo> && cd clientsearch
+#   2) cp .env.example .env  (заполнить OPENAI_API_KEY, пароли, PUBLIC_URL=https://ваш.домен)
+#   3) cd frontend && npm ci && npm run build && cd ..
+#   4) docker compose -f docker-compose.prod.yml up -d --build
+# ============================================================
+
+name: clientsearch-prod
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-clientsearch}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD обязателен в .env}
+      POSTGRES_DB: ${POSTGRES_DB:-clientsearch}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-clientsearch}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    # НЕ экспонируем порт наружу — только внутри docker-сети.
+
+  redis:
+    image: redis:7-alpine
+    restart: always
+    command: ["redis-server", "--save", "60", "1", "--loglevel", "warning"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      APP_ENV: production
+    expose:
+      - "8000"
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      APP_ENV: production
+    command: ["arq", "app.jobs.worker.WorkerSettings"]
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  caddy:
+    image: caddy:2-alpine
+    restart: always
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile.prod:/etc/caddy/Caddyfile:ro
+      - ./frontend/dist:/srv/frontend:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  postgres-data:
+  redis-data:
+  caddy-data:
+  caddy-config:

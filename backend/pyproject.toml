@@ -1,0 +1,30 @@
+[project]
+name = "clientsearch-backend"
+version = "0.1.0"
+description = "Lead discovery + lightweight CRM for solo web designers (RU/CIS)"
+requires-python = ">=3.12"
+
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "sqlmodel>=0.0.22",
+    "psycopg[binary]>=3.2",
+    "alembic>=1.14",
+    "pydantic-settings>=2.6",
+    "asyncpg>=0.30",
+    "arq>=0.26",
+    "redis>=5.2",
+    "httpx>=0.28",
+    "selectolax>=0.3.27",
+    "openai>=1.55",
+    "python-multipart>=0.0.17",
+    "tenacity>=9.0",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["E501"]

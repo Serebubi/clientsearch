@@ -1,0 +1,38 @@
+# Caddy — reverse proxy + раздача статики фронтенда
+# По умолчанию слушает на :80, проксирует /api, /health, /docs -> backend.
+# Для прода с HTTPS: замените :80 на ваш домен (app.example.com),
+# Caddy автоматически выпустит Let's Encrypt сертификат.
+#
+# handle-блоки взаимоисключающие и выполняются в порядке объявления —
+# это гарантирует, что API точно идут на backend, а не в SPA-fallback.
+
+:80 {
+	encode gzip zstd
+
+	# API и служебные пути -> backend (проверяется первым)
+	handle /api/* {
+		reverse_proxy backend:8000
+	}
+	handle /health {
+		reverse_proxy backend:8000
+	}
+	handle /docs {
+		reverse_proxy backend:8000
+	}
+	handle /docs/* {
+		reverse_proxy backend:8000
+	}
+	handle /openapi.json {
+		reverse_proxy backend:8000
+	}
+	handle /redoc {
+		reverse_proxy backend:8000
+	}
+
+	# Всё остальное — статика фронтенда + SPA fallback
+	handle {
+		root * /srv/frontend
+		try_files {path} /index.html
+		file_server
+	}
+}

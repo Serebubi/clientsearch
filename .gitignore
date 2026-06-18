@@ -1,0 +1,61 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+ENV/
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- Node / Frontend ---
+node_modules/
+.npm/
+.pnp.*
+.yarn/
+frontend/dist/
+frontend/build/
+*.tsbuildinfo
+.vite/
+
+# --- Envs / Secrets ---
+.env
+.env.*
+!.env.example
+*.local
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- IDE ---
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# --- DB / runtime ---
+*.sqlite3
+*.db
+postgres-data/
+redis-data/
+logs/
+*.log
+backups/
+nul
+
+# --- Alembic local ---
+backend/alembic/versions/__pycache__/
+
+# --- Codex / local tooling ---
+.serena/

@@ -1,0 +1,98 @@
+# ============================================================
+# clientsearch — единый стек для локальной разработки и прод-деплоя на VPS (РФ)
+# Поднимает: postgres + redis + backend (FastAPI) + frontend (Vite build) + caddy
+# ------------------------------------------------------------
+# Запуск:  docker compose up -d --build
+# Логи:    docker compose logs -f backend
+# Стоп:    docker compose down
+# ============================================================
+
+name: clientsearch
+
+services:
+  # ---------- База данных ----------
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-clientsearch}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+      POSTGRES_DB: ${POSTGRES_DB:-clientsearch}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-clientsearch} -d ${POSTGRES_DB:-clientsearch}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    # Для прода: не экспонируем порт наружу. Для разработки раскомментируйте:
+    # ports:
+    #   - "5432:5432"
+
+  # ---------- Redis (для Arq / фоновых задач) ----------
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "60", "1", "--loglevel", "warning"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # ---------- Backend (FastAPI) ----------
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    # entrypoint.sh внутри образа применяет миграции и запускает uvicorn
+    expose:
+      - "8000"
+
+  # ---------- Worker (Arq — фоновые задачи: аудит, пересчёт скоринга) ----------
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    command: ["arq", "app.jobs.worker.WorkerSettings"]
+
+  # ---------- Frontend (собираем статику, отдаём через Caddy) ----------
+  # Caddy также работает как reverse proxy: / -> frontend, /api -> backend.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
+      # Для прода с TLS: раскомментировать и настроить домен в Caddyfile
+      # - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./frontend/dist:/srv/frontend:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  postgres-data:
+  redis-data:
+  caddy-data:
+  caddy-config:
